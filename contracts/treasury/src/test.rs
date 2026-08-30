@@ -44,6 +44,7 @@ fn test_get_config() {
     assert_eq!(config.admin, admin);
     assert_eq!(config.signers, signers);
     assert_eq!(config.threshold, 2);
+    assert_eq!(config.signer_set_version, 0);
     assert_eq!(config.proposal_count, 0);
 }
 
@@ -365,4 +366,93 @@ fn test_execute_withdrawal_insufficient_balance() {
     client.approve_withdrawal(&signer2, &proposal_id);
 
     client.execute_withdrawal(&signer1, &proposal_id);
+}
+
+#[test]
+#[should_panic(expected = "Error(Contract, #14)")]
+fn test_rotation_before_approval_rejects_stale_withdrawal() {
+    let (env, admin, client) = setup_env();
+    let signer1 = Address::generate(&env);
+    let signer2 = Address::generate(&env);
+    let signer3 = Address::generate(&env);
+    let token = Address::generate(&env);
+    let recipient = Address::generate(&env);
+    let mut signers = Vec::new(&env);
+    signers.push_back(signer1.clone());
+    signers.push_back(signer2.clone());
+
+    client.initialize(&admin, &signers, &2);
+    let proposal_id = client.create_withdrawal(
+        &signer1,
+        &token,
+        &recipient,
+        &1000_i128,
+        &symbol_short!("salary"),
+    );
+    client.add_signer(&admin, &signer3);
+
+    client.approve_withdrawal(&signer2, &proposal_id);
+}
+
+#[test]
+#[should_panic(expected = "Error(Contract, #14)")]
+fn test_rotation_before_execution_rejects_stale_withdrawal() {
+    let (env, admin, client) = setup_env();
+    let signer1 = Address::generate(&env);
+    let signer2 = Address::generate(&env);
+    let signer3 = Address::generate(&env);
+    let recipient = Address::generate(&env);
+    let mut signers = Vec::new(&env);
+    signers.push_back(signer1.clone());
+    signers.push_back(signer2.clone());
+
+    let token_admin = Address::generate(&env);
+    let token_admin_client = create_token_contract(&env, &token_admin);
+    let token = token_admin_client.address.clone();
+
+    client.initialize(&admin, &signers, &2);
+    token_admin_client.mint(&client.address, &1000_i128);
+    let proposal_id = client.create_withdrawal(
+        &signer1,
+        &token,
+        &recipient,
+        &1000_i128,
+        &symbol_short!("salary"),
+    );
+    client.approve_withdrawal(&signer2, &proposal_id);
+    client.add_signer(&admin, &signer3);
+
+    client.execute_withdrawal(&signer1, &proposal_id);
+}
+
+#[test]
+fn test_same_version_withdrawal_approval_and_execution_succeeds() {
+    let (env, admin, client) = setup_env();
+    let signer1 = Address::generate(&env);
+    let signer2 = Address::generate(&env);
+    let recipient = Address::generate(&env);
+    let mut signers = Vec::new(&env);
+    signers.push_back(signer1.clone());
+    signers.push_back(signer2.clone());
+
+    let token_admin = Address::generate(&env);
+    let token_admin_client = create_token_contract(&env, &token_admin);
+    let token = token_admin_client.address.clone();
+
+    client.initialize(&admin, &signers, &2);
+    token_admin_client.mint(&client.address, &1000_i128);
+    let proposal_id = client.create_withdrawal(
+        &signer1,
+        &token,
+        &recipient,
+        &1000_i128,
+        &symbol_short!("salary"),
+    );
+    client.approve_withdrawal(&signer2, &proposal_id);
+    client.execute_withdrawal(&signer1, &proposal_id);
+
+    assert_eq!(
+        client.get_withdrawal(&proposal_id).status,
+        WithdrawalStatus::Executed
+    );
 }

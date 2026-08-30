@@ -45,4 +45,7 @@ pub enum TreasuryError {
     /// The withdrawal proposal has expired.
     /// Triggered when attempting to interact with a proposal past its validity period.
     ProposalExpired = 13,
+    /// The signer set or threshold changed after this withdrawal was created.
+    /// Stale requests cannot receive approvals or be executed.
+    StaleSignerSet = 14,
 }

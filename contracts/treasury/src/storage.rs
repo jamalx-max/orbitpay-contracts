@@ -18,6 +18,8 @@ pub enum DataKey {
     Signers,
     /// The multi-sig approval threshold — stored in Instance storage.
     Threshold,
+    /// Version of the signer set and approval threshold — stored in Instance storage.
+    SignerSetVersion,
     /// Running count of withdrawal proposals — stored in Instance storage.
     ProposalCount,
     /// A specific withdrawal request — stored in Persistent storage.
@@ -58,6 +60,21 @@ pub fn set_threshold(env: &Env, threshold: u32) {
     env.storage()
         .instance()
         .set(&DataKey::Threshold, &threshold);
+}
+
+// ── Signer-set version helpers ────────────────────────────────────
+
+pub fn get_signer_set_version(env: &Env) -> u32 {
+    env.storage()
+        .instance()
+        .get(&DataKey::SignerSetVersion)
+        .unwrap()
+}
+
+pub fn set_signer_set_version(env: &Env, version: u32) {
+    env.storage()
+        .instance()
+        .set(&DataKey::SignerSetVersion, &version);
 }
 
 // ── Proposal count helpers ───────────────────────────────────────

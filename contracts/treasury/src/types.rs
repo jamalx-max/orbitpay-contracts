@@ -32,6 +32,8 @@ pub struct WithdrawalRequest {
     pub memo: Symbol,
     /// List of signers who have approved this request.
     pub approvals: Vec<Address>,
+    /// Signer-set version that must remain current for this request to proceed.
+    pub signer_set_version: u32,
     /// Current status of the withdrawal request.
     pub status: WithdrawalStatus,
     /// Ledger timestamp when the request was created.
@@ -48,6 +50,8 @@ pub struct TreasuryConfig {
     pub signers: Vec<Address>,
     /// Number of approvals required for a withdrawal.
     pub threshold: u32,
+    /// Version of the signer set and approval threshold.
+    pub signer_set_version: u32,
     /// Total number of proposals created.
     pub proposal_count: u32,
 }

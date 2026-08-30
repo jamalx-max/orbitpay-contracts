@@ -7,9 +7,9 @@ mod types;
 
 use errors::TreasuryError;
 use storage::{
-    get_admin, get_proposal_count, get_signers, get_threshold, get_withdrawal, has_admin,
-    set_admin, set_proposal_count, set_signers, set_threshold, set_withdrawal,
-    extend_instance_ttl, extend_withdrawal_ttl,
+    extend_instance_ttl, extend_withdrawal_ttl, get_admin, get_proposal_count,
+    get_signer_set_version, get_signers, get_threshold, get_withdrawal, has_admin, set_admin,
+    set_proposal_count, set_signer_set_version, set_signers, set_threshold, set_withdrawal,
 };
 use types::{TreasuryConfig, WithdrawalRequest, WithdrawalStatus};
 
@@ -46,6 +46,7 @@ impl TreasuryContract {
         set_admin(&env, &admin);
         set_signers(&env, &signers);
         set_threshold(&env, threshold);
+        set_signer_set_version(&env, 0);
         set_proposal_count(&env, 0);
 
         extend_instance_ttl(&env);
@@ -122,6 +123,7 @@ impl TreasuryContract {
             amount,
             memo,
             approvals,
+            signer_set_version: get_signer_set_version(&env),
             status: WithdrawalStatus::Pending,
             created_at: env.ledger().timestamp(),
         };
@@ -164,6 +166,10 @@ impl TreasuryContract {
         let mut request =
             get_withdrawal(&env, proposal_id).ok_or(TreasuryError::ProposalNotFound)?;
 
+        if request.signer_set_version != get_signer_set_version(&env) {
+            return Err(TreasuryError::StaleSignerSet);
+        }
+
         if request.status != WithdrawalStatus::Pending {
             return Err(TreasuryError::ProposalNotPending);
         }
@@ -205,6 +211,10 @@ impl TreasuryContract {
 
         let mut request =
             get_withdrawal(&env, proposal_id).ok_or(TreasuryError::ProposalNotFound)?;
+
+        if request.signer_set_version != get_signer_set_version(&env) {
+            return Err(TreasuryError::StaleSignerSet);
+        }
 
         if request.status != WithdrawalStatus::Approved {
             return Err(TreasuryError::ProposalNotApproved);
@@ -250,6 +260,7 @@ impl TreasuryContract {
         }
         signers.push_back(new_signer.clone());
         set_signers(&env, &signers);
+        set_signer_set_version(&env, get_signer_set_version(&env) + 1);
 
         extend_instance_ttl(&env);
 
@@ -291,6 +302,7 @@ impl TreasuryContract {
         }
 
         set_signers(&env, &new_signers);
+        set_signer_set_version(&env, get_signer_set_version(&env) + 1);
 
         extend_instance_ttl(&env);
 
@@ -318,6 +330,7 @@ impl TreasuryContract {
         }
 
         set_threshold(&env, new_threshold);
+        set_signer_set_version(&env, get_signer_set_version(&env) + 1);
 
         extend_instance_ttl(&env);
 
@@ -365,6 +378,7 @@ impl TreasuryContract {
             admin: get_admin(&env),
             signers: get_signers(&env),
             threshold: get_threshold(&env),
+            signer_set_version: get_signer_set_version(&env),
             proposal_count: get_proposal_count(&env),
         })
     }
